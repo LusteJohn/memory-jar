@@ -13,5 +13,3 @@ Thumbs.db
 *.pem
 *.key
 *.p12
-
-src/notes.js
