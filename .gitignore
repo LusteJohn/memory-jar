@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-ssr/
+build/
+coverage/
+*.local
+.DS_Store
+Thumbs.db
+
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+src/notes.js
