@@ -12,6 +12,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function Letter({ text, onClose }) {
   const [n, setN] = useState(0);
+  const dialogRef = useRef(null);
   const [hearts] = useState(() => Array.from({ length: calm ? 0 : 14 }, () => ({
     left: Math.random() * 100 + 'vw', fontSize: 14 + Math.random() * 22, animationDelay: Math.random() + 's' })));
   useEffect(() => {
@@ -20,9 +21,26 @@ function Letter({ text, onClose }) {
     const id = setInterval(() => setN(v => v + 1), 35);
     return () => clearInterval(id);
   }, [text]);
+  useEffect(() => {
+    if (text === null) return;
+    const el = dialogRef.current;
+    el?.focus();
+    const onKeyDown = e => {
+      if (e.key === 'Escape') { onClose(); return; }
+      if (e.key === 'Tab' && el) {
+        const focusables = el.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+        if (!focusables.length) return;
+        const first = focusables[0], last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [text, onClose]);
   return (
     <>
-      <div id="letter" role="dialog" className={text === null ? '' : 'open'}>
+      <div id="letter" role="dialog" aria-modal="true" tabIndex={-1} ref={dialogRef} className={text === null ? '' : 'open'}>
         <div id="text">{text?.slice(0, n)}</div>
         <button onClick={onClose}>Put it back</button>
       </div>
@@ -57,13 +75,17 @@ export default function App() {
     scene.current?.fill(i, jars[i].notes.length);
   });
 
+  const openNote = idx => {
+    if (scene.current) scene.current.open(idx);
+    else setText(jars[jar].notes[idx]);
+    markOpened(jar, idx);
+  };
+
   const pick = () => {
     const notes = jars[jar].notes;
     const idx = Math.floor(Math.random() * notes.length);
     last.current = (last.current + 1) % notes.length;
-    if (scene.current) scene.current.open(idx);
-    else setText(notes[idx]);
-    markOpened(jar, idx);
+    openNote(idx);
     if (text !== null) saveNoteImage(text, jars[jar].name);
   };
 
@@ -104,6 +126,13 @@ export default function App() {
       <div>
         <button onClick={pick} disabled={busy}>Pick a note for me</button>
         <button onClick={() => setCover(true)}>Welcome page</button>
+      </div>
+      <div id="a11y-notes" className="sr-only" role="listbox" aria-label={`Notes in ${jars[jar].name}`}>
+        {jars[jar].notes.map((_, i) => (
+          <button key={i} role="option" aria-selected={last.current === i} onClick={() => openNote(i)}>
+            Note {i + 1}
+          </button>
+        ))}
       </div>
       <Letter text={text} onClose={close} />
     </>
