@@ -4,6 +4,9 @@ import { newYear } from './newYear';
 import { flipPage } from './flipPage';
 import { createJar } from './jarScene';
 import { jars, herName } from './notes';
+import { startAmbient, stopAmbient } from './sound';
+import { saveNoteImage } from './share';
+import { markOpened } from './store';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -23,7 +26,7 @@ function Letter({ text, onClose }) {
         <div id="text">{text?.slice(0, n)}</div>
         <button onClick={onClose}>Put it back</button>
       </div>
-      {text !== null && hearts.map((s, i) => <span key={text + i} className="heart" style={s}>♥</span>)}
+      {text !== null && hearts.map((s, i) => <span key={text + i} className="heart" style={s}>{'\u2665'}</span>)}
     </>
   );
 }
@@ -53,11 +56,17 @@ export default function App() {
     current.current = i; last.current = -1; setJar(i);
     scene.current?.fill(i, jars[i].notes.length);
   });
+
   const pick = () => {
-    last.current = (last.current + 1) % jars[jar].notes.length;
-    if (scene.current) scene.current.open(last.current);
-    else setText(jars[jar].notes[last.current]);
+    const notes = jars[jar].notes;
+    const idx = Math.floor(Math.random() * notes.length);
+    last.current = (last.current + 1) % notes.length;
+    if (scene.current) scene.current.open(idx);
+    else setText(notes[idx]);
+    markOpened(jar, idx);
+    if (text !== null) saveNoteImage(text, jars[jar].name);
   };
+
   const close = () => { setText(null); scene.current?.shut(); };
 
   return (
@@ -68,11 +77,25 @@ export default function App() {
           <p id="ny"></p>
           <p>I kept our moments here for you.<br />Take your time.</p>
           <button onClick={() => setCover(false)}>Open my heart ♥</button>
+          <button onClick={startAmbient}>Play ambient sounds</button>
+          <button onClick={stopAmbient}>Stop ambient sounds</button>
         </div>
       <h1>Our Memory Jar</h1>
       <p>Drag in any direction to turn the jar. Tap a rolled paper to open it.</p>
       <h2 id="ptitle">{jars[jar].name}</h2>
-      <div id="stage" ref={stage}>{failed && 'The 3D jar could not load. Use the button below.'}</div>
+      <div id="stage" ref={stage}>
+        {failed ? (
+          <>
+            <div style={{display:'flex', gap:'1rem'}}>
+              <span>Loading 3D jar...</span>
+              <button onClick={pick} disabled={busy || jar === 0}>Pick a note for me</button>
+              <button onClick={() => setCover(true)}>Welcome page</button>
+            </div>
+          </>
+        ) : (
+          failed && 'The 3D jar could not load. Use the button below.'
+        )}
+      </div>
       <div id="pager">
         <button onClick={() => choose(jar - 1)} disabled={busy || jar === 0}>‹ Back</button>
         <span>Page {jar + 1} of {jars.length}</span>
